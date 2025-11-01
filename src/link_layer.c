@@ -162,7 +162,7 @@ static int readSupervisionFrame(unsigned char *address, unsigned char *control)
                 state = 4;
                 break;
 
-            case 4:
+            case 4: //validates BCC and final FLAG
                 if (byte == FLAG)
                 {
                     unsigned char A = buffer[0];
@@ -256,7 +256,7 @@ int llopen(LinkLayer connectionParameters)
 }
 
 ////////////////////////////////////////////////
-// LLWRITE  (Stop-and-Wait implemented)
+// LLWRITE
 ////////////////////////////////////////////////
 
 
@@ -286,7 +286,7 @@ int llwrite(const unsigned char *buf, int bufSize)
     frameSize += stuffedSize;
     frame[frameSize++] = FLAG;
 
-    // Stop-and-Wait: send and wait for RR/REJ
+    
     alarmCount = 0;
 
     while (alarmCount < connection.nRetransmissions)
@@ -359,18 +359,18 @@ int llread(unsigned char *packet)
         {
             switch (state)
             {
-            case 0:
+            case 0://check for FLAG
                 if (byte == FLAG) { state = 1; idx = 0; }
                 break;
 
-            case 1:
+            case 1://check for A
                 if (byte == FLAG) break;
                 if (byte != A_TX) { state = 0; idx = 0; break; }
                 buffer[idx++] = byte;
                 state = 2;
                 break;
 
-            case 2:
+            case 2://check for C
                 if (byte == FLAG) { state = 1; idx = 0; break; }
 
                 if (byte != C_I0 && byte != C_I1) { state = 0; idx = 0; break; }
@@ -378,28 +378,33 @@ int llread(unsigned char *packet)
                 state = 3;
                 break;
 
-            case 3:
+            case 3://check BCC1
                 if (byte == FLAG) { state = 1; idx = 0; break; }
+
                 buffer[idx++] = byte;
+
+                unsigned char A = buffer[0];
+                unsigned char C = buffer[1];
+                unsigned char BCC1 = buffer[2];
+                
+
+                if (!isValidBCC1(A, C, BCC1))
+                {
+                    printf("[llread] Invalid BCC1 -> REJ(%d)\n", expectedNs);
+                    sendREJ(expectedNs);
+                    state = 0; idx = 0;
+                    break;
+                }
+
+                
                 state = 4;
                 break;
 
-            case 4:
+            case 4://read until FLAG unstuffes and checks BCC2
                 if (byte == FLAG)
                 {
-                    unsigned char A = buffer[0];
-                    unsigned char C = buffer[1];
-                    unsigned char BCC1 = buffer[2];
                     unsigned char *stuffedData = &buffer[3];
                     int stuffedPayloadSize = idx - 3;
-
-                    if (!isValidBCC1(A, C, BCC1))
-                    {
-                        printf("[llread] Invalid BCC1 -> REJ(%d)\n", expectedNs);
-                        sendREJ(expectedNs);
-                        state = 0; idx = 0;
-                        break;
-                    }
 
                     unsigned char receivedNs = (C == C_I1) ? 1 : 0;
 
