@@ -139,30 +139,30 @@ static int readSupervisionFrame(unsigned char *address, unsigned char *control)
         {
             switch (state)
             {
-            case 0:
+            case 0:// STATE_WAIT_START_FLAG
                 if (byte == FLAG) state = 1;
                 break;
 
-            case 1:
+            case 1: // STATE_READ_A
                 if (byte == FLAG) break;
                 buffer[idx++] = byte; // A
                 if (byte != A_TX && byte != A_RX) { state = 0; idx = 0; break; }
                 state = 2;
                 break;
 
-            case 2:
+            case 2: // STATE_READ_C
                 if (byte == FLAG) { state = 1; idx = 0; break; }
                 buffer[idx++] = byte; // C
                 state = 3;
                 break;
 
-            case 3:
+            case 3: // STATE_READ_BCC
                 if (byte == FLAG) { state = 1; idx = 0; break; }
                 buffer[idx++] = byte; // BCC
                 state = 4;
                 break;
 
-            case 4: //validates BCC and final FLAG
+            case 4: // STATE_VALIDATE_BCC
                 if (byte == FLAG)
                 {
                     unsigned char A = buffer[0];
@@ -359,18 +359,18 @@ int llread(unsigned char *packet)
         {
             switch (state)
             {
-            case 0://check for FLAG
+            case 0:// STATE_WAIT_START_FLAG
                 if (byte == FLAG) { state = 1; idx = 0; }
                 break;
 
-            case 1://check for A
+            case 1:// STATE_READ_A
                 if (byte == FLAG) break;
                 if (byte != A_TX) { state = 0; idx = 0; break; }
                 buffer[idx++] = byte;
                 state = 2;
                 break;
 
-            case 2://check for C
+            case 2:// STATE_READ_C
                 if (byte == FLAG) { state = 1; idx = 0; break; }
 
                 if (byte != C_I0 && byte != C_I1) { state = 0; idx = 0; break; }
@@ -378,31 +378,32 @@ int llread(unsigned char *packet)
                 state = 3;
                 break;
 
-            case 3://check BCC1
+            case 3:// STATE_ADD_BCC1
                 if (byte == FLAG) { state = 1; idx = 0; break; }
 
                 buffer[idx++] = byte;
 
-                unsigned char A = buffer[0];
-                unsigned char C = buffer[1];
-                unsigned char BCC1 = buffer[2];
-                
-
-                if (!isValidBCC1(A, C, BCC1))
-                {
-                    printf("[llread] Invalid BCC1 -> REJ(%d)\n", expectedNs);
-                    sendREJ(expectedNs);
-                    state = 0; idx = 0;
-                    break;
-                }
-
                 
                 state = 4;
+                
                 break;
 
-            case 4://read until FLAG unstuffes and checks BCC2
+            case 4:  // STATE_READ_DATA_AND_VALIDATE
                 if (byte == FLAG)
                 {
+                    unsigned char A = buffer[0];
+                    unsigned char C = buffer[1];
+                    unsigned char BCC1 = buffer[2];
+                    
+
+                    if (!isValidBCC1(A, C, BCC1))
+                    {
+                        printf("[llread] Invalid BCC1 -> REJ(%d)\n", expectedNs);
+                        sendREJ(expectedNs);
+                        state = 0; idx = 0;
+                        break;
+                    }
+                    
                     unsigned char *stuffedData = &buffer[3];
                     int stuffedPayloadSize = idx - 3;
 

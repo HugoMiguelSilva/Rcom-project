@@ -28,6 +28,11 @@ int buildCtrlPck(unsigned char* packet, const char *filename, long file_size, in
 {
     int i = 0;
     int length = strlen(filename);
+
+    if (length + 9 > MAX_PAYLOAD_SIZE) {
+        fprintf(stderr, "[APP] Control packet too large: filename too long\n");
+        return -1;
+    }
     
     packet[i++] = start ? C_START : C_END;
     packet[i++] = T_SIZE; 
@@ -42,10 +47,6 @@ int buildCtrlPck(unsigned char* packet, const char *filename, long file_size, in
     memcpy(&packet[i], filename, length);
     
     i += length;
-
-    if( i >= MAX_PAYLOAD_SIZE) {
-        fprintf(stderr, "[APP] filename too long\n");
-    }
     
     return i;
 }
@@ -232,81 +233,6 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,int
     }
     
     fclose(file);
-    
-    
-    /*
-    
-    if (ll.role == LlTx) {
-        // Transmitter - Send multiple frames to test sequence numbers
-        
-        // Test data that includes special bytes for stuffing
-        unsigned char frame1[] = {0x11, 0x7E, 0x7D, 0x22, 0x33}; // Contains 0x7E and 0x7D
-        unsigned char frame2[] = {0x44, 0x55, 0x66, 0x77, 0x88};
-        unsigned char frame3[] = {0x99, 0xAA, 0xBB, 0xCC, 0xDD};
-        unsigned char frame4[] = {0x12, 0x34, 0x56, 0x78, 0x90};
-        
-        printf("[APP] Sending frame 1: ");
-        
-        
-        
-        if (llwrite(frame1, sizeof(frame1)) < 0) {
-            fprintf(stderr, "[APP] Failed to send frame 1\n");
-            } else {
-                printf("[APP] Frame 1 sent successfully\n");
-                return;
-        }
-        
-        printf("[APP] Sending frame 2: ");
-        
-        if (llwrite(frame2, sizeof(frame2)) < 0) {
-            fprintf(stderr, "[APP] Failed to send frame 2\n");
-        } else {
-            printf("[APP] Frame 2 sent successfully\n");
-        }
-                
-        printf("[APP] Sending frame 3: ");
-                
-        if (llwrite(frame3, sizeof(frame3)) < 0) {
-            fprintf(stderr, "[APP] Failed to send frame 3\n");
-        } else {
-            printf("[APP] Frame 3 sent successfully\n");
-        }
-                        
-        printf("[APP] Sending frame 4: ");
-        
-        if (llwrite(frame4, sizeof(frame4)) < 0) {
-            fprintf(stderr, "[APP] Failed to send frame 4\n");
-            } else {
-                printf("[APP] Frame 4 sent successfully\n");
-            }
-                
-            } else {
-
-                printf("[APP] Waiting for frames...\n");
-
-                unsigned char buffer[1024];
-                int frameCount = 0;
-                
-                // Try to receive 4 frames
-                while (frameCount < 4) {
-                    int bytesRead = llread(buffer);
-                    if (bytesRead > 0) {
-                        printf("[APP] Received frame %d (%d bytes): ", frameCount + 1, bytesRead);
-                //printHex(buffer, bytesRead);
-                        frameCount++;
-                    } else if (bytesRead == -1) {
-                        printf("[APP] Error reading frame\n");
-                        break;
-                    } else if (bytesRead == -2) {
-                        printf("[APP] DISC frame received - closing\n");
-                        break;
-                    }
-                }
-                        
-                printf("[APP] Received %d frames total\n", frameCount);
-            }
-                        
-            */
                        
     // Close link
     printf("[APP] Closing link...\n");
