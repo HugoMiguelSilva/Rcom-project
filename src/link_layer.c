@@ -130,7 +130,7 @@ static int readSupervisionFrame(unsigned char *address, unsigned char *control)
 {
     unsigned char byte;
     unsigned char buffer[5];
-    int state = 0;
+    State state = START;
     int idx = 0;
 
     while (1)
@@ -139,30 +139,30 @@ static int readSupervisionFrame(unsigned char *address, unsigned char *control)
         {
             switch (state)
             {
-            case 0:// STATE_WAIT_START_FLAG
-                if (byte == FLAG) state = 1;
+            case START:
+                if (byte == FLAG) state = FLAG_RCV;
                 break;
 
-            case 1: // STATE_READ_A
+            case FLAG_RCV: 
                 if (byte == FLAG) break;
                 buffer[idx++] = byte; // A
-                if (byte != A_TX && byte != A_RX) { state = 0; idx = 0; break; }
-                state = 2;
+                if (byte != A_TX && byte != A_RX) { state = START; idx = 0; break; }
+                state = A_RCV;
                 break;
 
-            case 2: // STATE_READ_C
-                if (byte == FLAG) { state = 1; idx = 0; break; }
+            case A_RCV: 
+                if (byte == FLAG) { state = FLAG_RCV; idx = 0; break; }
                 buffer[idx++] = byte; // C
-                state = 3;
+                state = C_RCV;
                 break;
 
-            case 3: // STATE_READ_BCC
-                if (byte == FLAG) { state = 1; idx = 0; break; }
+            case C_RCV:
+                if (byte == FLAG) { state = FLAG_RCV; idx = 0; break; }
                 buffer[idx++] = byte; // BCC
-                state = 4;
+                state = BCC_OK;
                 break;
 
-            case 4: // STATE_VALIDATE_BCC
+            case BCC_OK: 
                 if (byte == FLAG)
                 {
                     unsigned char A = buffer[0];
@@ -174,9 +174,9 @@ static int readSupervisionFrame(unsigned char *address, unsigned char *control)
                         *control = C;
                         return 0;
                     }
-                    else { state = 0; idx = 0; }
+                    else { state = START; idx = 0; }
                 }
-                else { state = 0; idx = 0; }
+                else { state = START; idx = 0; }
                 break;
             }
         }
@@ -349,7 +349,7 @@ int llread(unsigned char *packet)
 {
     unsigned char byte;
     unsigned char buffer[MAX_FRAME_SIZE];
-    int state = 0;
+    State state = START;
     int idx = 0;
 
 
@@ -359,36 +359,36 @@ int llread(unsigned char *packet)
         {
             switch (state)
             {
-            case 0:// STATE_WAIT_START_FLAG
-                if (byte == FLAG) { state = 1; idx = 0; }
+            case START:
+                if (byte == FLAG) { state = FLAG_RCV; idx = 0; }
                 break;
 
-            case 1:// STATE_READ_A
+            case FLAG_RCV:
                 if (byte == FLAG) break;
-                if (byte != A_TX) { state = 0; idx = 0; break; }
+                if (byte != A_TX) { state = START; idx = 0; break; }
                 buffer[idx++] = byte;
-                state = 2;
+                state = A_RCV;
                 break;
 
-            case 2:// STATE_READ_C
-                if (byte == FLAG) { state = 1; idx = 0; break; }
+            case A_RCV:
+                if (byte == FLAG) { state = FLAG_RCV; idx = 0; break; }
 
-                if (byte != C_I0 && byte != C_I1) { state = 0; idx = 0; break; }
+                if (byte != C_I0 && byte != C_I1) { state = START; idx = 0; break; }
                 buffer[idx++] = byte;
-                state = 3;
+                state = C_RCV;
                 break;
 
-            case 3:// STATE_ADD_BCC1
-                if (byte == FLAG) { state = 1; idx = 0; break; }
+            case C_RCV:
+                if (byte == FLAG) { state = FLAG_RCV; idx = 0; break; }
 
                 buffer[idx++] = byte;
 
                 
-                state = 4;
+                state = BCC_OK;
                 
                 break;
 
-            case 4:  // STATE_READ_DATA_AND_VALIDATE
+            case BCC_OK:  
                 if (byte == FLAG)
                 {
                     unsigned char A = buffer[0];
@@ -400,7 +400,7 @@ int llread(unsigned char *packet)
                     {
                         printf("[llread] Invalid BCC1 -> REJ(%d)\n", expectedNs);
                         sendREJ(expectedNs);
-                        state = 0; idx = 0;
+                        state = START; idx = 0;
                         break;
                     }
                     
@@ -415,7 +415,7 @@ int llread(unsigned char *packet)
                     {
                         printf("[llread] Destuff failed -> REJ(%d)\n", expectedNs);
                         sendREJ(expectedNs);
-                        state = 0; idx = 0;
+                        state = START; idx = 0;
                         break;
                     }
 
@@ -428,7 +428,7 @@ int llread(unsigned char *packet)
                     {
                         printf("[llread] Invalid BCC2 -> REJ(%d)\n", expectedNs);
                         sendREJ(expectedNs);
-                        state = 0; idx = 0;
+                        state = START; idx = 0;
                         break;
                     }
                     printf("[llread] Received frame Ns=%d, expected Ns=%d\n", receivedNs, expectedNs);
@@ -446,7 +446,7 @@ int llread(unsigned char *packet)
                     {
                         printf("[llread] Duplicate frame, resend RR(%d)\n", expectedNs);
                         sendRR(expectedNs);
-                        state = 0; idx = 0;
+                        state = START; idx = 0;
                     }
                 }
                 else
@@ -454,7 +454,7 @@ int llread(unsigned char *packet)
                     if (idx >= MAX_FRAME_SIZE)
                     {
                         printf("[llread] Frame too long\n");
-                        state = 0; idx = 0;
+                        state = START; idx = 0;
                         break;
                     }
                     buffer[idx++] = byte;

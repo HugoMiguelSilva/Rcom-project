@@ -19,10 +19,20 @@ typedef struct
     int timeout;
 } LinkLayer;
 
+typedef enum
+{
+    START,
+    FLAG_RCV,
+    A_RCV,
+    C_RCV,
+    BCC_OK,
+} State;
+
 // Size of maximum acceptable payload.
 // Maximum number of bytes that application layer should send to link layer.
 #define MAX_PAYLOAD_SIZE 1000
 #define STUFFED_BUFFER_SIZE 1000 * 2 + 20
+
 
 
 // MISC
